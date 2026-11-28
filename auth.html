@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <title>Secure Sign In | Abu Fatima Car Accessories</title>
+  <link rel="stylesheet" href="auth.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script defer src="auth.js"></script>
+</head>
+<body>
+  <main class="auth-shell">
+    <a class="brand" href="index.html">ABU FATIMA <span>CAR ACCESSORIES · BARKA, OMAN</span></a>
+    <section class="auth-card">
+      <p class="eyebrow">SECURE CUSTOMER & TEAM PORTAL</p>
+      <h1 id="form-title">Welcome back</h1>
+      <p class="muted" id="form-description">Sign in to continue to your account.</p>
+      <div id="config-warning" class="notice warning" hidden>Authentication is not configured yet. Complete the Supabase setup in AUTHENTICATION_SETUP.md.</div>
+      <form id="auth-form">
+        <label id="name-label" hidden>Full name<input id="full-name" type="text" autocomplete="name" maxlength="100"></label>
+        <label>Email address<input id="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+        <button id="submit-button" type="submit">Sign in</button>
+      </form>
+      <button id="mode-toggle" class="text-button" type="button">Create a customer account</button>
+      <button id="reset-button" class="text-button" type="button">Forgot password?</button>
+      <div id="message" class="notice" role="status" aria-live="polite" hidden></div>
+      <section id="account-panel" hidden>
+        <h2 id="account-title">Your account</h2>
+        <p id="account-detail" class="muted"></p>
+        <button id="signout-button" type="button" class="secondary">Sign out</button>
+      </section>
+    </section>
+    <p class="footnote">Your account role is assigned by the shop administrator. Customer registration cannot create owner or staff privileges.</p>
+    <a class="back-link" href="index.html">← Back to website</a>
+  </main>
+</body>
+</html>
