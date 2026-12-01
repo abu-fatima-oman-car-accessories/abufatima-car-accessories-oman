@@ -16,6 +16,11 @@ drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own" on public.profiles
   for select to authenticated using (auth.uid() = id);
 
+-- Grant only the read operation required by the signed-in account screen.
+-- RLS still limits each authenticated user to their own profile row.
+revoke all on table public.profiles from anon, authenticated;
+grant select on table public.profiles to authenticated;
+
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
