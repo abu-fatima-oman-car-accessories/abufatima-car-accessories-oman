@@ -15,20 +15,26 @@
   );
 
   let mode = "signin";
+  let recoveryMode = false;
   const message = (text, type = "") => {
     const el = $("message"); el.textContent = text; el.className = "notice " + type; el.hidden = !text;
   };
   const setMode = (next) => {
     mode = next;
     const signup = mode === "signup";
-    $("form-title").textContent = signup ? "Create customer account" : "Welcome back";
-    $("form-description").textContent = signup ? "Register as a customer. Staff and owner accounts are created by the administrator." : "Sign in to continue to your account.";
+    const updatingPassword = mode === "update-password";
+    $("form-title").textContent = updatingPassword ? "Set a new password" : (signup ? "Create customer account" : "Welcome back");
+    $("form-description").textContent = updatingPassword ? "Choose a new password for your account." : (signup ? "Register as a customer. Staff and owner accounts are created by the administrator." : "Sign in to continue to your account.");
     $("name-label").hidden = !signup;
+    $("email-label").hidden = updatingPassword;
+    $("email").required = !updatingPassword;
+    $("email").disabled = updatingPassword;
     $("full-name").required = signup;
-    $("password").autocomplete = signup ? "new-password" : "current-password";
-    $("submit-button").textContent = signup ? "Create account" : "Sign in";
+    $("password").autocomplete = (signup || updatingPassword) ? "new-password" : "current-password";
+    $("submit-button").textContent = updatingPassword ? "Update password" : (signup ? "Create account" : "Sign in");
     $("mode-toggle").textContent = signup ? "Already registered? Sign in" : "Create a customer account";
-    $("reset-button").hidden = signup;
+    $("mode-toggle").hidden = updatingPassword;
+    $("reset-button").hidden = signup || updatingPassword;
     message("");
   };
   $("mode-toggle").addEventListener("click", () => setMode(mode === "signin" ? "signup" : "signin"));
@@ -58,11 +64,18 @@
     const password = $("password").value;
     const button = $("submit-button"); button.disabled = true;
     try {
-      if (mode === "signup") {
+      if (mode === "update-password") {
+        const { error } = await client.auth.updateUser({ password });
+        if (error) throw error;
+        recoveryMode = false;
+        message("Your password has been updated.", "success");
+        await showAccount();
+      } else if (mode === "signup") {
         const fullName = $("full-name").value.trim();
         if (!fullName) throw new Error("Please enter your full name.");
+        const emailRedirectTo = new URL("auth.html", window.location.href).href;
         const { data, error } = await client.auth.signUp({
-          email, password, options: { data: { full_name: fullName } }
+          email, password, options: { data: { full_name: fullName }, emailRedirectTo }
         });
         if (error) throw error;
         if (data.session) await showAccount();
@@ -89,8 +102,21 @@
     $("account-panel").hidden = true; $("auth-form").hidden = false;
     $("mode-toggle").hidden = false; setMode("signin"); message("You have signed out.", "success");
   });
-  client.auth.onAuthStateChange((_event, session) => {
-    if (!session) { $("account-panel").hidden = true; $("auth-form").hidden = false; }
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      recoveryMode = true;
+      $("account-panel").hidden = true;
+      $("auth-form").hidden = false;
+      setMode("update-password");
+      message("Enter a new password for your account.", "success");
+    } else if (event === "SIGNED_OUT" || !session) {
+      recoveryMode = false;
+      $("account-panel").hidden = true;
+      $("auth-form").hidden = false;
+      $("email").disabled = false;
+      $("email-label").hidden = false;
+      $("mode-toggle").hidden = false;
+    }
   });
   showAccount();
 })();
