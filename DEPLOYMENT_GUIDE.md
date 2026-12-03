@@ -1,250 +1,76 @@
-# M Website Creation - Complete Deployment & Setup Guide
+# ABF Car Accessories — deployment and operations guide
 
-## 🚀 Phase 1: Deploy to GitHub Pages (5 minutes)
+This repository contains the public ABF Car Accessories website for Barka, Oman.
 
-Your website is built and ready! Follow these steps to make it live:
+## Repository and branch
 
-### Step 1: Open Repository Settings
-1. Go to: https://github.com/abufathimaoman-barka/m-website-creation/settings
-2. Look for **Pages** in the left sidebar (under "Code, planning, and automation")
+- Repository: https://github.com/abu-fatima-oman-car-accessories/abufatima-car-accessories-oman
+- Production branch: `abu-fatima-barka`
+- Main page: `index.html`
+- Customer sign-in page: `auth.html`
 
-### Step 2: Configure GitHub Pages
-1. Under **"Build and deployment"**:
-   - **Source**: Select `Deploy from a branch`
-   - **Branch**: Select `main`
-   - **Folder**: Select `/ (root)`
-2. Click **Save**
+Do not follow older instructions referring to the unrelated `m-website-creation` repository or its `main` branch.
 
-### Step 3: Wait & Access
-- GitHub will deploy your site (2-3 minutes)
-- Once ready, you'll see: "Your site is live at..."
-- **Your URL**: https://abufathimaoman-barka.github.io/m-website-creation/
+## Automatic checks and deployment
 
-✅ **Phase 1 Complete!**
+The repository uses GitHub Actions:
 
----
+1. Every pull request targeting `abu-fatima-barka` runs the **Site checks** workflow.
+2. The checks validate required website files, local HTML links and anchors, and JavaScript syntax.
+3. After changes are merged or pushed to `abu-fatima-barka`, the **Deploy Jekyll with GitHub Pages dependencies preinstalled** workflow builds and deploys the site.
+4. Review both workflows in the repository's **Actions** tab. A successful check does not replace testing the deployed site in a browser.
 
-## 📧 Phase 2: Setup Contact Form with Formspree (10 minutes)
+### GitHub Pages configuration
 
-To enable email notifications when visitors submit the contact form:
+Open **Settings → Pages** in this repository and confirm that **Build and deployment → Source** is set to **GitHub Actions**. The deployment workflow is configured for the `abu-fatima-barka` branch.
 
-### Step 1: Create Formspree Account
-1. Visit: https://formspree.io
-2. Click **Sign Up** (free)
-3. Create your account
+The expected project Pages address follows this format:
+`https://abu-fatima-oman-car-accessories.github.io/abufatima-car-accessories-oman/`
 
-### Step 2: Create a Form
-1. Click **Create** (new form)
-2. Give it a name: "M Website Creation Contact"
-3. Add your email address
-4. Click **Create Form**
+Use the actual URL displayed in **Settings → Pages** as the authoritative address. Do not assume a custom domain is active.
 
-### Step 3: Get Your Form ID
-1. After creation, you'll see your Form ID (e.g., `xyzabc123def456`)
-2. Copy it!
+## Contact and enquiry handling
 
-### Step 4: Update Your Website
-1. Go to: https://github.com/abufathimaoman-barka/m-website-creation
-2. Click **index.html** to open it
-3. Click the **Edit** (pencil) icon
-4. Find this line (around line 115):
-   ```html
-   <form class="contact-form" action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
-   ```
-5. Replace `YOUR_FORM_ID` with your Formspree Form ID
-6. Click **Commit changes**
+The current public website does not contain an email/contact submission form. Enquiries are directed to the published business phone and WhatsApp links. Do not tell customers that an email form is active.
 
-### Step 5: Test Your Form
-1. Visit your live website
-2. Scroll to "Get In Touch"
-3. Fill out the form with test data
-4. Click "Send Message"
-5. Check your email for the submission
+- Phone: +968 9465 2319
+- Additional phone: +968 7718 2319
+- WhatsApp: https://wa.me/96894652319
 
-✅ **Phase 2 Complete!**
+If an online form is added later, connect it to a verified form provider or a protected backend, configure spam protection, and test successful and failed submissions before advertising it.
 
----
+## Supabase authentication
 
-## 🎨 Phase 3: Customize Your Website (15 minutes)
+The `auth.html` account page is a foundation only. It remains unavailable until a real Supabase project URL and public publishable/anon key are configured in `supabase-config.js`, and `supabase/schema.sql` has been reviewed and applied in the correct Supabase project.
 
-### 3A: Change Colors
+- Never put a Supabase `service_role` key or any private secret in browser code.
+- Configure the exact deployed website URL and `auth.html` redirect URL in Supabase Auth.
+- Configure trusted SMTP before relying on customer confirmation and password-reset email delivery.
+- Test registration, email confirmation, sign-in, sign-out and password recovery with test accounts.
+- Assign owner/staff roles only through trusted administrator access.
 
-1. Go to: https://github.com/abufathimaoman-barka/m-website-creation
-2. Click **style.css**
-3. Click the **Edit** (pencil) icon
-4. Find lines 8-13 (the `:root` section with color variables)
-5. Change the color codes:
+See [AUTHENTICATION_SETUP.md](AUTHENTICATION_SETUP.md) for the full setup and security checklist.
 
-```css
-:root {
-    --primary-color: #2c3e50;      /* Navigation & footer background */
-    --secondary-color: #3498db;    /* Accent highlights */
-    --accent-color: #e74c3c;       /* CTA button color */
-    --text-color: #333;            /* Regular text */
-    --light-bg: #ecf0f1;           /* Alternating section backgrounds */
-    --white: #fff;                 /* White color */
-}
-```
+## Custom domain
 
-**Example Color Schemes:**
+The custom domain `abufatimaoman.com` must not be enabled until GitHub confirms domain ownership and the DNS records are correct. Resolve any existing domain-verification conflict first. Then add the domain in **Settings → Pages**, configure the DNS records GitHub specifies, and verify HTTPS before publishing it.
 
-**Modern Blue & Orange:**
-```css
---primary-color: #1a3a52;
---secondary-color: #f39c12;
---accent-color: #e74c3c;
-```
+## Release checklist
 
-**Professional Green:**
-```css
---primary-color: #27ae60;
---secondary-color: #16a085;
---accent-color: #2980b9;
-```
+- [ ] Open a pull request against `abu-fatima-barka`.
+- [ ] Confirm **Site checks** passes.
+- [ ] Review the code changes and merge the pull request.
+- [ ] Confirm the GitHub Pages deployment workflow succeeds.
+- [ ] Open the URL shown in **Settings → Pages**.
+- [ ] Test the home page, navigation, phone/WhatsApp links and mobile layout.
+- [ ] Test authentication only after completing the Supabase configuration.
+- [ ] Check the custom domain separately; do not assume it is configured.
 
-**Dark Elegant:**
-```css
---primary-color: #2c3e50;
---secondary-color: #3498db;
---accent-color: #e67e22;
-```
+## Updating the website
 
-6. Click **Commit changes**
-
-### 3B: Update Text Content
-
-1. Click **index.html**
-2. Click the **Edit** (pencil) icon
-3. Change these sections:
-   - **Line 13**: Company name/logo text
-   - **Line 27**: Hero title ("Welcome to M Website Creation")
-   - **Line 28**: Hero subtitle ("Professional Web Development...")
-   - **Lines 39-52**: Service card descriptions
-   - **Lines 64-76**: Portfolio project titles and descriptions
-   - **Line 86**: About company description
-4. Click **Commit changes**
-
-✅ **Phase 3 Complete!**
-
----
-
-## 🎉 Phase 4: Go Live & Share (2 minutes)
-
-### Verify Everything Works:
-1. Visit your website: https://abufathimaoman-barka.github.io/m-website-creation/
-2. Check:
-   - ✅ Page loads correctly
-   - ✅ Navigation links work (scroll smoothly)
-   - ✅ Colors look good
-   - ✅ Contact form appears
-   - ✅ Responsive on mobile (test on phone)
-
-### Share Your Website:
-- ✅ Send link to clients and friends
-- ✅ Add to your portfolio
-- ✅ Share on social media
-- ✅ Add to business cards/email signature
-
-### Monitor & Update:
-- Check Formspree for new submissions
-- Update portfolio with new projects
-- Refresh content regularly
-- Monitor website performance
-
-✅ **Phase 4 Complete! Your website is live! 🚀**
-
----
-
-## 📋 Complete Checklist
-
-- [ ] Phase 1: Deployed to GitHub Pages
-- [ ] Phase 2: Contact form setup with Formspree
-- [ ] Phase 2: Replaced YOUR_FORM_ID with actual ID
-- [ ] Phase 2: Tested contact form
-- [ ] Phase 3: Customized colors in style.css
-- [ ] Phase 3: Updated text content in index.html
-- [ ] Phase 4: Tested all features on live site
-- [ ] Phase 4: Shared website link
-- [ ] Phase 4: Monitor contact submissions
-
----
-
-## 🔗 Useful Resources
-
-- **GitHub Pages Docs**: https://docs.github.com/en/pages
-- **Formspree**: https://formspree.io
-- **Color Picker Tool**: https://htmlcolorcodes.com
-- **Responsive Design Tester**: https://responsivedesignchecker.com
-- **Font Gallery**: https://fonts.google.com
-
----
-
-## 💡 Tips & Best Practices
-
-### Performance
-- **Faster changes?** Edit files directly in GitHub (no need to clone)
-- **Want analytics?** Add Google Analytics to track visitors
-- **Improve SEO?** Update meta descriptions in `<head>` of index.html
-
-### Advanced Features
-- **Multiple forms?** Create separate Formspree forms for different purposes
-- **Add images?** Create an `images` folder and upload project photos
-- **Custom domain?** GitHub Pages supports custom domains via DNS settings
-- **SSL Certificate?** GitHub Pages provides free HTTPS
-
-### Maintenance
-- Update portfolio monthly with new projects
-- Monitor contact form submissions
-- Keep content fresh and relevant
-- Test on multiple browsers and devices
-
----
-
-## ⚠️ Troubleshooting
-
-### GitHub Pages Not Showing?
-- Wait a few minutes and refresh the page
-- Check Settings > Pages > Build status
-- Ensure you selected the `main` branch
-
-### Contact Form Not Working?
-- Verify Formspree Form ID is correct
-- Check that YOU_FORM_ID was replaced (not left as placeholder)
-- Check your email spam folder
-- Test with different email address
-
-### Colors Not Changing?
-- Clear browser cache (Ctrl+Shift+Delete on Windows, Cmd+Shift+Delete on Mac)
-- Refresh the page (Ctrl+F5)
-- Wait a few minutes for GitHub to rebuild
-
-### Mobile Display Issues?
-- Your site is responsive - all modern phones work
-- Test on Chrome DevTools (F12 > Toggle device toolbar)
-- Adjust window size to test responsiveness
-
----
-
-## 📞 Support Resources
-
-- **GitHub Pages Help**: https://docs.github.com/en/pages
-- **Formspree Support**: https://formspree.io/support
-- **HTML/CSS Resources**: https://developer.mozilla.org
-- **W3Schools**: https://www.w3schools.com
-
----
-
-## 🎊 Congratulations!
-
-Your professional website is now ready to go live! You have:
-
-✅ A responsive, mobile-friendly website  
-✅ Professional design with smooth navigation  
-✅ Working contact form with email notifications  
-✅ Easy customization options  
-✅ Free hosting on GitHub Pages  
-✅ Complete documentation for future updates  
-
-**Now it's time to share your website and start getting business! 🚀**
-
-Good luck with M Website Creation!
+1. Create a feature branch from `abu-fatima-barka`.
+2. Make and review the change.
+3. Open a pull request targeting `abu-fatima-barka`.
+4. Fix any failed automated checks.
+5. Merge only after reviewing the changes.
+6. Confirm the production deployment succeeds.

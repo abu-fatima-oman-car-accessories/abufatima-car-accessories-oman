@@ -1,34 +1,36 @@
-name: CI
+name: Site checks
 
 on:
   push:
+    branches: ["abu-fatima-barka"]
   pull_request:
+    branches: ["abu-fatima-barka"]
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  validate:
+    name: Validate static website
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-      - name: Setup Deno
-        uses: denoland/setup-deno@v2
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          deno-version: v2.x
+          python-version: "3.12"
 
-      - name: Run tests
-        shell: bash
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check HTML files and local links
+        run: python3 .github/scripts/check_site.py
+
+      - name: Check JavaScript syntax
         run: |
-          TEST_FILES=$(find . -type f \( -name "*_test.ts" -o -name "*.test.ts" -o -name "*_test.js" -o -name "*.test.js" \) | sort)
-
-          if [ -z "$TEST_FILES" ]; then
-            echo "No Deno test files found. Creating sample test..."
-            mkdir -p tests
-            printf '%s\n' 'Deno.test("sample test", () => {' '  const value = 2 + 2;' '  if (value !== 4) {' '    throw new Error(`Expected 4, got ${value}`);' '  }' '});' > tests/sample.test.ts
-            TEST_FILES="tests/sample.test.ts"
-          fi
-
-          echo "Running tests:"
-          echo "$TEST_FILES"
-          deno test -A $TEST_FILES
+          node --check script.js
+          node --check auth.js
