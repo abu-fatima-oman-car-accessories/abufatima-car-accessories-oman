@@ -39,11 +39,11 @@ async function syncDriveNow(){
  if(!driveToken||Date.now()>driveTokenExpiry){driveMsg('Connect Google Drive to enable automatic backup');return}
  if(driveBusy)return;driveBusy=true;driveMsg('Saving backup to Google Drive…');
  try{
-  const body=JSON.stringify({app:'ABF SMART PRO',version:'1.2',updatedAt:new Date().toISOString(),data},null,2);
+  const body=JSON.stringify({app:'ABF SMART PRO',version:'1.3',updatedAt:new Date().toISOString(),data},null,2);
   let id=localStorage.getItem(DRIVE_FILE);
   if(!id){const q=await fetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent("name='ABF-SMART-PRO-auto-backup.json' and trashed=false")+"&fields=files(id,name)",{headers:{Authorization:'Bearer '+driveToken}});if(!q.ok)throw new Error('Could not search Drive ('+q.status+')');const found=await q.json();if(found.files?.length)id=found.files[0].id}
   const boundary='abf_'+Date.now(),meta={name:'ABF-SMART-PRO-auto-backup.json',mimeType:'application/json'};
-  const multipart='--'+boundary+'\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n'+JSON.stringify(meta)+'\\r\\n--'+boundary+'\\r\\nContent-Type: application/json\\r\\n\\r\\n'+body+'\\r\\n--'+boundary+'--';
+  const multipart='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+boundary+'--';
   const url=id?'https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
   const res=await fetch(url,{method:id?'PATCH':'POST',headers:{Authorization:'Bearer '+driveToken,'Content-Type':'multipart/related; boundary='+boundary},body:multipart});
   if(!res.ok)throw new Error('Drive save failed ('+res.status+'): '+(await res.text()).slice(0,250));
