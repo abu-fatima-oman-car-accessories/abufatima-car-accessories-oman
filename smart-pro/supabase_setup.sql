@@ -17,3 +17,7 @@ create policy "Owner can update own ABF backup"
 on public.abf_owner_backups for update
 using (auth.uid() = owner_id)
 with check (auth.uid() = owner_id);
+
+-- Allow only authenticated owner sessions to use the backup table.
+revoke all on table public.abf_owner_backups from anon;
+grant select, insert, update on table public.abf_owner_backups to authenticated;
