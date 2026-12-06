@@ -1,6 +1,6 @@
 # ABF AI Gateway (staging)
 
-This is an isolated Cloudflare Worker scaffold for the ABF applications. It does not modify the live GitHub Pages website or any Windows application.
+A shared Cloudflare Worker gateway for ABF SMART PRO, the website, Billing PRO, Design & Cut PRO, and Business Automation. It keeps the OpenAI API key server-side and verifies Supabase access tokens before making AI requests.
 
 ## Supported app labels
 
@@ -10,14 +10,13 @@ This is an isolated Cloudflare Worker scaffold for the ABF applications. It does
 - `design-cut-pro`
 - `business-automation`
 
-The app label is for routing/audit only; it is **not** proof of app identity. Access is controlled by a valid Supabase authenticated-user JWT.
+The app label is not proof of app identity. A valid Supabase JWT is required, and each user must also have the requested app in the administrator-managed `app_metadata.abf_apps` claim. User-editable `user_metadata` is never used for authorization.
 
 ## Required Cloudflare configuration
 
-Set these Worker variables in the Cloudflare dashboard:
+The Supabase project URL and model are in `wrangler.toml`. Set this Worker variable in Cloudflare:
 
-- `SUPABASE_URL`: Supabase project URL (not an email address).
-- `ALLOWED_ORIGIN`: exact HTTPS origin of the deployed ABF website, e.g. `https://your-domain.example` (no path or trailing slash).
+- `ALLOWED_ORIGIN`: exact HTTPS origin of the deployed ABF website (scheme + hostname only; no path or trailing slash). Do not guess this value.
 
 Add the OpenAI key as an encrypted Worker secret, never as a variable or repository file:
 
@@ -25,22 +24,30 @@ Add the OpenAI key as an encrypted Worker secret, never as a variable or reposit
 npx wrangler secret put OPENAI_API_KEY
 ```
 
-Use an adult account owner's OpenAI Platform project and billing. Do not paste credentials into chat, issues, source code, or GitHub Actions logs.
+Use an adult account owner's OpenAI Platform project and billing. The API key must be created and managed by the account owner; never paste it into chat, source code, issues, or GitHub Actions logs.
+
+## Supabase prerequisites
+
+1. The Supabase project is `ABF-SMART-PRO` (`zuvjvhomjqgyvmutakqu`).
+2. Confirm the project's JWT signing keys support the JWKS endpoint at `/auth/v1/.well-known/jwks.json`. If the project uses a legacy symmetric signing secret, do not deploy this verifier until an appropriate secure verification approach is configured.
+3. After creating an Auth user, a trusted administrator must assign `app_metadata.abf_apps` using Supabase's Admin API/dashboard or a secure admin-only workflow. Example claim value: `["website","smart-pro"]`. Use `["*"]` only for a deliberately authorized owner account. Never let a browser client write this claim.
+4. Public sign-ups are customer accounts only. Role and app access assignment are administrator-controlled.
 
 ## Install and test locally
 
 ```sh
 npm install
 npx wrangler login
+npm run typecheck
 npm run dev
 ```
 
-Before deployment, configure the required secrets and variables in a dedicated staging Worker. Do not deploy to production until authentication, CORS, and rate limiting have been reviewed.
+Deploy first to a dedicated staging Worker only after setting the variables and encrypted secret. Do not deploy to production until the JWT signing algorithm, CORS origin, authorization claims, and rate limiting have been verified.
 
 ## API
 
 - `GET /health`: basic health response.
-- `POST /api/ai`: requires an authenticated Supabase access token and `X-ABF-App` header.
+- `POST /api/ai`: requires a valid Supabase access token, allowed origin, known app label, and explicit app permission.
 
 Example request:
 
@@ -53,13 +60,13 @@ X-ABF-App: website
 {"message":"What car tint services do you offer?"}
 ```
 
-The gateway limits message length, uses the OpenAI Responses API with `store: false`, and does not persist prompts. Configure Cloudflare rate limiting and abuse protection before exposing the endpoint publicly.
+The gateway limits message length and request size, enforces a 20-second upstream timeout, uses the OpenAI Responses API with `store: false`, and does not persist prompts.
 
-## Important limitations before production
+## Production controls still required
 
-1. Confirm the Supabase project's JWT signing configuration supports JWKS at `/auth/v1/.well-known/jwks.json`. If the project uses a legacy symmetric signing secret, implement server-side token verification with the appropriate secure method before deployment; never put the JWT secret in browser code.
-2. Add Cloudflare rate limiting (per IP and, where available, authenticated user) and a spend/usage budget.
-3. Add an explicit server-side authorization policy for which authenticated users may access each app. The app header is not a security boundary.
-4. Add request timeouts, structured redacted logs, and monitoring.
-5. Validate the selected model against the adult owner's OpenAI project access.
-6. Never expose the OpenAI key to browser JavaScript or package it in Windows executables.
+1. Configure Cloudflare rate limiting and abuse protection (per IP and, where possible, per authenticated user).
+2. Set an OpenAI usage budget and alerts in the account owner's project.
+3. Confirm JWKS verification works for the project's active signing key.
+4. Add monitoring and a redacted error log policy.
+5. Validate model availability and account billing before production use.
+6. Never expose the OpenAI key or any Supabase secret/service-role key to browser JavaScript or Windows executables.
