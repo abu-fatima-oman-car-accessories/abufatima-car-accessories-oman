@@ -119,4 +119,58 @@ export default {
       return json({ error: "Request could not be authenticated or processed" }, 401, headers);
     }
   },
-};
+};    const issuer = env.SUPABASE_URL.replace(/\\/$/, "") + "/auth/v1";
+    let userId: string;
+    try {
+      const jwks = createRemoteJWKSet(new URL(issuer + "/.well-known/jwks.json"));
+      const { payload } = await jwtVerify(auth.slice(7), jwks, {
+        issuer,
+        audience: "authenticated",
+      });
+      if (payload.role !== "authenticated" || typeof payload.sub !== "string") {
+        return json({ error: "Invalid user session" }, 401, headers);
+      }
+      userId = payload.sub;
+    } catch {
+      return json({ error: "Invalid or expired sign-in session" }, 401, headers);
+    }
+
+    let body: { message?: unknown };
+    try {
+      body = await request.json() as { message?: unknown };
+    } catch {
+      return json({ error: "Invalid JSON request" }, 400, headers);
+    }
+    if (typeof body.message !== "string" || body.message.trim().length === 0) {
+      return json({ error: "A message is required" }, 400, headers);
+    }
+    if (body.message.length > MAX_MESSAGE_CHARS) {
+      return json({ error: "Message is too long" }, 413, headers);
+    }
+
+    try {
+      const upstream = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + env.OPENAI_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: env.OPENAI_MODEL || "gpt-4.1-mini",
+          input: body.message,
+          max_output_tokens: 700,
+          store: false,
+        }),
+      });
+      if (!upstream.ok) {
+        return json({ error: "AI service request failed" }, 502, headers);
+      }
+      const result = await upstream.json() as { output_text?: string };
+      return json({
+        ok: true,
+        app,
+        response: result.output_text ?? "",
+      }, 200, headers);
+    } catch {
+      return json({ error: "AI service temporarily unavailable" }, 502, headers);
+    }
