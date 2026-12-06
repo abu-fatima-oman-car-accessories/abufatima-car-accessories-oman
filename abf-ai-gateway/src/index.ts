@@ -15,8 +15,19 @@ const ALLOWED_APPS = new Set([
   "business-automation",
 ]);
 const MAX_MESSAGE_CHARS = 6000;
+const MAX_REQUEST_BYTES = 16_384;
+const UPSTREAM_TIMEOUT_MS = 20_000;
 
-function corsHeaders(origin: string, env: Env): HeadersInit {
+let jwksCache: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+function getJwks(issuer: string) {
+  if (!jwksCache) {
+    jwksCache = createRemoteJWKSet(new URL(issuer + "/.well-known/jwks.json"));
+  }
+  return jwksCache;
+}
+
+function responseHeaders(origin: string, env: Env): HeadersInit {
   const allowed = origin === env.ALLOWED_ORIGIN;
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "null",
@@ -36,11 +47,13 @@ function json(data: unknown, status: number, headers: HeadersInit): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("Origin") ?? "";
-    const headers = corsHeaders(origin, env);
+    const headers = responseHeaders(origin, env);
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      if (origin !== env.ALLOWED_ORIGIN) return new Response(null, { status: 403 });
+      if (!env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN) {
+        return new Response(null, { status: 403 });
+      }
       return new Response(null, { status: 204, headers });
     }
 
@@ -64,75 +77,45 @@ export default {
       return json({ error: "Unknown application" }, 400, headers);
     }
 
-    const auth = request.headers.get("Authorization") ?? "";
-    if (!auth.startsWith("Bearer ")) {
+    const authorization = request.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
       return json({ error: "Sign-in required" }, 401, headers);
     }
 
+    const issuer = env.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1";
+    let claims: Record<string, unknown>;
     try {
-      const issuer = env.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1";
-      const jwks = createRemoteJWKSet(new URL(issuer + "/.well-known/jwks.json"));
-      const { payload } = await jwtVerify(auth.slice(7), jwks, {
-        issuer,
-        audience: "authenticated",
-      });
-      if (payload.role !== "authenticated" || typeof payload.sub !== "string") {
-        return json({ error: "Invalid user session" }, 401, headers);
-      }
-
-      const body = await request.json() as { message?: unknown };
-      if (typeof body.message !== "string" || body.message.trim().length === 0) {
-        return json({ error: "A message is required" }, 400, headers);
-      }
-      if (body.message.length > MAX_MESSAGE_CHARS) {
-        return json({ error: "Message is too long" }, 413, headers);
-      }
-
-      const upstream = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + env.OPENAI_API_KEY,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: env.OPENAI_MODEL || "gpt-4.1-mini",
-          input: body.message,
-          max_output_tokens: 700,
-          store: false,
-        }),
-      });
-
-      const result = await upstream.json() as {
-        output_text?: string;
-        error?: { message?: string };
-      };
-      if (!upstream.ok) {
-        return json({ error: "AI service request failed" }, 502, headers);
-      }
-
-      return json({
-        ok: true,
-        app,
-        response: result.output_text ?? "",
-      }, 200, headers);
-    } catch {
-      return json({ error: "Request could not be authenticated or processed" }, 401, headers);
-    }
-  },
-};    const issuer = env.SUPABASE_URL.replace(/\\/$/, "") + "/auth/v1";
-    let userId: string;
-    try {
-      const jwks = createRemoteJWKSet(new URL(issuer + "/.well-known/jwks.json"));
-      const { payload } = await jwtVerify(auth.slice(7), jwks, {
-        issuer,
-        audience: "authenticated",
-      });
-      if (payload.role !== "authenticated" || typeof payload.sub !== "string") {
-        return json({ error: "Invalid user session" }, 401, headers);
-      }
-      userId = payload.sub;
+      const verified = await jwtVerify(
+        authorization.slice(7),
+        getJwks(issuer),
+        { issuer, audience: "authenticated" },
+      );
+      claims = verified.payload as Record<string, unknown>;
     } catch {
       return json({ error: "Invalid or expired sign-in session" }, 401, headers);
+    }
+
+    if (claims.role !== "authenticated" || typeof claims.sub !== "string") {
+      return json({ error: "Invalid user session" }, 401, headers);
+    }
+
+    // App permissions must be assigned by a trusted administrator in Supabase
+    // app_metadata. User-editable user_metadata is deliberately never trusted.
+    const appMetadata = claims.app_metadata;
+    const permittedApps =
+      appMetadata && typeof appMetadata === "object"
+        ? (appMetadata as Record<string, unknown>).abf_apps
+        : undefined;
+    if (
+      !Array.isArray(permittedApps) ||
+      !(permittedApps.includes(app) || permittedApps.includes("*"))
+    ) {
+      return json({ error: "This account is not enabled for this ABF application" }, 403, headers);
+    }
+
+    const contentLength = Number(request.headers.get("Content-Length") ?? "0");
+    if (contentLength > MAX_REQUEST_BYTES) {
+      return json({ error: "Request is too large" }, 413, headers);
     }
 
     let body: { message?: unknown };
@@ -141,6 +124,7 @@ export default {
     } catch {
       return json({ error: "Invalid JSON request" }, 400, headers);
     }
+
     if (typeof body.message !== "string" || body.message.trim().length === 0) {
       return json({ error: "A message is required" }, 400, headers);
     }
@@ -161,10 +145,13 @@ export default {
           max_output_tokens: 700,
           store: false,
         }),
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
+
       if (!upstream.ok) {
         return json({ error: "AI service request failed" }, 502, headers);
       }
+
       const result = await upstream.json() as { output_text?: string };
       return json({
         ok: true,
@@ -174,3 +161,5 @@ export default {
     } catch {
       return json({ error: "AI service temporarily unavailable" }, 502, headers);
     }
+  },
+};
