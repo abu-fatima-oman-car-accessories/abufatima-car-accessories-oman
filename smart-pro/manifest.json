@@ -1,0 +1,14 @@
+{
+  "name": "ABF SMART PRO",
+  "short_name": "ABF SMART PRO",
+  "description": "ABF Car Accessories business and billing workspace",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0e10",
+  "theme_color": "#111111",
+  "icons": [
+    {"src":"icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}
+  ]
+}

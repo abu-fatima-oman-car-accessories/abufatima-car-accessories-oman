@@ -1,0 +1,9 @@
+name = "abf-ai-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-12-06"
+
+[vars]
+SUPABASE_URL = "https://zuvjvhomjqgyvmutakqu.supabase.co"
+OPENAI_MODEL = "gpt-4.1-mini"
+# Set ALLOWED_ORIGIN in the Cloudflare dashboard to the exact deployed HTTPS site origin.
+# Add OPENAI_API_KEY using: npx wrangler secret put OPENAI_API_KEY
