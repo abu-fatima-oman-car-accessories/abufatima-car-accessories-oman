@@ -1,6 +1,6 @@
 // ABF SMART PRO stock-linked invoice workflow. Loaded after the main app script.
 function abfNewId(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():'abf-'+Date.now()+'-'+Math.random().toString(16).slice(2)}
-if(window.data&&Array.isArray(data.products))data.products.forEach(p=>{if(!p.id)p.id=abfNewId()});
+if(typeof data!=='undefined'&&Array.isArray(data.products))data.products.forEach(p=>{if(!p.id)p.id=abfNewId()});
 function openStockInvoice(){
  const f=document.getElementById('stockInvoiceForm');if(!f)return;
  f.reset();f.elements.date.value=new Date().toISOString().slice(0,10);
@@ -44,9 +44,9 @@ document.getElementById('stockInvoiceForm').addEventListener('submit',async e=>{
  closeStockInvoice();render();alert('Invoice saved. Stock deducted: '+q+' × '+p.name);
 });
 async function abfSyncProductsToCloud(){
- if(!window.sbSession||!data.products.length)return;
+ if(typeof sbSession==='undefined'||!sbSession||!data.products.length)return;
  const c=sbConfig(),token=await sbFreshToken();
- const rows=data.products.map(p=>({id:p.id||abfNewId(),owner_id:sbSession.user.id,name:p.name,brand:p.brand||'',category:p.category||'',sku:p.sku||'',unit_cost:Number(p.cost||0),selling_price:Number(p.price||0),quantity:Number(p.qty||0)}));
+ const rows=data.products.map(p=>({id:(p.id=p.id||abfNewId()),owner_id:sbSession.user.id,name:p.name,brand:p.brand||'',category:p.category||'',sku:p.sku||'',unit_cost:Number(p.cost||0),selling_price:Number(p.price||0),quantity:Number(p.qty||0)}));
  const r=await fetch(c.url+'/rest/v1/abf_products?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json','apikey':c.key,'Authorization':'Bearer '+token,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
  if(!r.ok)throw new Error('Product cloud sync failed: '+(await r.text()).slice(0,180));
 }
