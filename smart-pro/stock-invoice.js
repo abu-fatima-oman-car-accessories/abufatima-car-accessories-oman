@@ -51,7 +51,25 @@ async function abfSyncProductsToCloud(){
  const r=await fetch(c.url+'/rest/v1/abf_products?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json','apikey':c.key,'Authorization':'Bearer '+token,'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
  if(!r.ok)throw new Error('Product cloud sync failed: '+(await r.text()).slice(0,180));
 }
+async function abfSyncAllRecordsToCloud(){
+ if(typeof sbSession==='undefined'||!sbSession)return;
+ await abfSyncProductsToCloud();
+ const c=sbConfig(),token=await sbFreshToken();
+ const headers={'Content-Type':'application/json','apikey':c.key,'Authorization':'Bearer '+token,'Prefer':'resolution=merge-duplicates,return=minimal'};
+ async function upsert(table,rows,conflict){if(!rows.length)return;const r=await fetch(c.url+'/rest/v1/'+table+'?on_conflict='+conflict,{method:'POST',headers,body:JSON.stringify(rows)});if(!r.ok)throw new Error(table+' sync failed: '+(await r.text()).slice(0,160))}
+ const owner=sbSession.user.id;
+ const customers=(data.customers||[]).map(x=>({id:(x.id=x.id||abfNewId()),owner_id:owner,name:x.name||'',phone:x.phone||'',vehicle:x.vehicle||'',language:x.language||'English',notes:x.notes||''}));
+ const expenses=(data.expenses||[]).map(x=>({id:(x.id=x.id||abfNewId()),owner_id:owner,expense_date:x.date||x.expense_date||new Date().toISOString().slice(0,10),category:x.category||'Other',description:x.description||'',payment_method:x.payment||x.payment_method||'Cash',amount:Number(x.amount||0)}));
+ const appointments=(data.appointments||[]).map(x=>({id:(x.id=x.id||abfNewId()),owner_id:owner,booking_date:x.date,booking_time:x.time||'',customer_name:x.customer||'',phone:x.phone||'',vehicle:x.vehicle||'',service:x.service||'',status:x.status||'Requested'}));
+ const invoices=(data.sales||[]).filter(x=>!x.productId).map(x=>({owner_id:owner,invoice_no:x.invoiceNo||('ABF-'+abfNewId().slice(0,8)),invoice_date:x.date||new Date().toISOString().slice(0,10),customer_name:x.customer||'Walk-in customer',phone:x.phone||'',vehicle:x.vehicle||'',description:x.description||'',payment_method:x.payment||'Cash',total:Number(x.total||0),currency:'OMR'}));
+ const movements=(data.stockMovements||[]).filter(x=>data.products.some(p=>p.id===x.productId)).map(x=>({id:x.id||abfNewId(),owner_id:owner,product_id:x.productId,movement_type:x.type||'adjustment',quantity_delta:Number(x.quantityDelta||0),reference_type:'invoice',notes:x.reference||''}));
+ await upsert('abf_customers',customers,'id');
+ await upsert('abf_expenses',expenses,'id');
+ await upsert('abf_appointments',appointments,'id');
+ await upsert('abf_invoices',invoices,'owner_id,invoice_no');
+ await upsert('abf_stock_movements',movements,'id');
+}
 if(typeof save==='function'){
  const abfPreviousSave=save;
- save=()=>{abfPreviousSave();if(window.sbSession){clearTimeout(window.__abfProductSyncTimer);window.__abfProductSyncTimer=setTimeout(()=>abfSyncProductsToCloud().catch(e=>{if(typeof sbMsg==='function')sbMsg(e.message)}),2600)}};
+ save=()=>{abfPreviousSave();if(window.sbSession){clearTimeout(window.__abfProductSyncTimer);window.__abfProductSyncTimer=setTimeout(()=>abfSyncAllRecordsToCloud().catch(e=>{if(typeof sbMsg==='function')sbMsg(e.message)}),2600)}};
 }
