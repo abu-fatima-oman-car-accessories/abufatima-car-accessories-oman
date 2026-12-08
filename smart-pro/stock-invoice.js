@@ -31,8 +31,9 @@ document.getElementById('stockInvoiceForm').addEventListener('submit',async e=>{
  if(!p||!Number.isFinite(q)||q<=0||Number(p.qty||0)<q){alert('Product not found or insufficient stock. Available: '+(p?p.qty:0));return}
  o.invoiceNo=String(o.invoiceNo||'').trim()||(typeof nextInvoiceNo==='function'?nextInvoiceNo():'ABF-'+Date.now());
  if(data.sales.some(x=>String(x.invoiceNo||'').toLowerCase()===o.invoiceNo.toLowerCase())){alert('Invoice number already exists.');return}
- if(window.sbSession){
+ if(typeof sbSession!=='undefined'&&sbSession){
   try{
+   await abfSyncProductsToCloud();
    const token=await sbFreshToken(),c=sbConfig();
    const r=await fetch(c.url+'/rest/v1/rpc/abf_create_invoice_with_stock',{method:'POST',headers:{'Content-Type':'application/json','apikey':c.key,'Authorization':'Bearer '+token},body:JSON.stringify({p_invoice:{invoiceNo:o.invoiceNo,date:o.date,customer:o.customer,phone:o.phone,vehicle:o.vehicle,description:p.name,payment:o.payment,total:total},p_items:[{productId:p.id,productName:p.name,sku:p.sku||'',quantity:q,unitPrice:unit,lineTotal:total}]})});
    if(!r.ok)throw new Error((await r.text()).slice(0,220));
