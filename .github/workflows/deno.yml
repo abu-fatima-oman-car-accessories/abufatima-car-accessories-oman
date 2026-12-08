@@ -2,7 +2,7 @@ name: Site checks
 
 on:
   push:
-    branches: ["abu-fatima-barka"]
+    branches: ["abu-fatima-barka", "abf-billing-pro-development-2026-12-08"]
   pull_request:
     branches: ["abu-fatima-barka"]
 
@@ -34,3 +34,5 @@ jobs:
         run: |
           node --check script.js
           node --check auth.js
+          node --check smart-pro/stock-invoice.js
+          python3 .github/scripts/check_smart_pro.py
