@@ -23,20 +23,23 @@ async function safeSyncProductsToCloud(){
  var existing=await listResponse.json();
  var bySku={};
  existing.forEach(function(row){var key=String(row.sku||'').trim().toLowerCase();if(key)bySku[key]=row.id;});
- var rows=[];
+ var rows=[],newLocalProductIds=[],stagedSkus={};
  data.products.forEach(function(p){
    var sku=String(p.sku||'').trim().toLowerCase();
+   if(sku&&stagedSkus[sku]&&stagedSkus[sku]!==String(p.id))throw new Error('Duplicate SKU in local inventory: '+p.sku);
+   if(sku)stagedSkus[sku]=String(p.id);
    if(!p.cloudId){
      var match=existing.find(function(row){return String(row.id)===String(p.id);});
      if(!match&&sku)match=existing.find(function(row){return String(row.sku||'').trim().toLowerCase()===sku;});
      p.cloudId=match?match.id:(isUuid(p.id)?p.id:uuid());
    }
    var already=existing.some(function(row){return String(row.id)===String(p.cloudId);})||(sku&&bySku[sku]);
-   if(!already)rows.push({id:p.cloudId,owner_id:owner,name:p.name,brand:p.brand||'',category:p.category||'',sku:p.sku||'',unit_cost:Number(p.cost||0),selling_price:Number(p.price||0),quantity:Number(p.qty||0)});
+   if(!already){rows.push({id:p.cloudId,owner_id:owner,name:p.name,brand:p.brand||'',category:p.category||'',sku:p.sku||'',unit_cost:Number(p.cost||0),selling_price:Number(p.price||0),quantity:Number(p.qty||0)});newLocalProductIds.push(String(p.id));}
  });
  if(rows.length){
    var r=await fetch(c.url+'/rest/v1/abf_products?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+token,Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});
    if(!r.ok)throw new Error('Could not add new products to cloud: '+(await r.text()).slice(0,180));
+   (data.stockMovements||[]).forEach(function(m){if(newLocalProductIds.indexOf(String(m.productId))>=0)m.cloudSyncPending=false;});
  }
 }
 window.abfSyncProductsToCloud=safeSyncProductsToCloud;
@@ -46,6 +49,7 @@ window.abfSyncProductsToCloud=safeSyncProductsToCloud;
 window.abfSyncAllRecordsToCloud=async function(){
  if(typeof sbSession==='undefined'||!sbSession)return;
  var c=sbConfig(),token=await sbFreshToken(),owner=sbSession.user.id;
+ await safeSyncProductsToCloud();
  var headers={'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+token,Prefer:'resolution=merge-duplicates,return=minimal'};
  async function upsert(table,rows){
    if(!rows.length)return;
@@ -58,6 +62,16 @@ window.abfSyncAllRecordsToCloud=async function(){
  await upsert('abf_customers',customers);
  await upsert('abf_expenses',expenses);
  await upsert('abf_appointments',appointments);
+ for(var movement of (data.stockMovements||[])){
+   if(!movement.cloudSyncPending)continue;
+   var product=(data.products||[]).find(function(p){return String(p.id)===String(movement.productId);});
+   if(!product)throw new Error('Pending stock movement refers to a missing local product.');
+   if(!product.cloudId)throw new Error('Cloud product ID is missing for '+product.name+'.');
+   var movementId=movement.cloudMovementId||(isUuid(movement.id)?movement.id:uuid());
+   var movementResponse=await fetch(c.url+'/rest/v1/rpc/abf_record_stock_movement',{method:'POST',headers:headers,body:JSON.stringify({p_movement_id:movementId,p_product_id:product.cloudId,p_movement_type:movement.type||'adjustment',p_quantity_delta:Number(movement.quantityDelta||0),p_reference:movement.reference||'',p_notes:'Synced from ABF SMART PRO'})});
+   if(!movementResponse.ok)throw new Error('Stock movement sync failed: '+(await movementResponse.text()).slice(0,180));
+   movement.cloudMovementId=movementId;movement.cloudSyncPending=false;
+ }
 };
 
 /* Replace the old single-total sale form with a multi-line invoice. */
@@ -152,7 +166,7 @@ async function createInvoice(payload,items){
  });
  data.stockMovements=data.stockMovements||[];
  items.forEach(function(item){
-   if(item.productId)data.stockMovements.push({id:uuid(),productId:item.productId,type:'sale',quantityDelta:-item.quantity,reference:invoiceNo,date:payload.date});
+   if(item.productId)data.stockMovements.push({id:uuid(),productId:item.productId,type:'sale',quantityDelta:-item.quantity,reference:invoiceNo,date:payload.date,cloudSyncPending:!cloudInvoiceId});
  });
  var sale={id:uuid(),date:payload.date,invoiceNo:invoiceNo,customer:payload.customer,phone:payload.phone,vehicle:payload.vehicle,description:items.map(function(x){return x.productName+' × '+x.quantity;}).join(', '),payment:payload.payment,total:result.total,items:items.map(function(x){return {productId:x.productId,productName:x.productName,sku:x.sku||'',quantity:x.quantity,unitPrice:x.unitPrice,lineTotal:x.lineTotal};}),status:'posted'};
  if(cloudInvoiceId)sale.cloudInvoiceId=cloudInvoiceId;
@@ -167,6 +181,7 @@ invoiceForm.addEventListener('submit',async function(event){
  try{
    var payload=Object.fromEntries(new FormData(invoiceForm).entries());
    var items=readLines();
+   if(items.some(function(item){return !String(item.productName||'').trim();}))throw new Error('Enter a description for each service or custom item.');
    var checked=Core.validate(items,data.products||[]);
    if(!Number.isFinite(checked.total)||checked.total<0)throw new Error('Invoice total is invalid.');
    await createInvoice(payload,items);
@@ -179,10 +194,10 @@ window.voidSale=async function(index){
  var sale=data.sales[index];if(!sale||sale.status==='voided')return;
  if(!confirm('Void invoice '+(sale.invoiceNo||'')+'? This preserves the invoice and returns its sold stock.'))return;
  try{
-   if(typeof sbSession!=='undefined'&&sbSession&&(sale.cloudInvoiceId||sale.productId||sale.items)){
+   if(typeof sbSession!=='undefined'&&sbSession&&(sale.cloudInvoiceId||sale.cloudSynced||sale.productId)){
      var c=sbConfig(),token=await sbFreshToken();
      var response=await fetch(c.url+'/rest/v1/rpc/abf_void_invoice_with_stock',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+token},body:JSON.stringify({p_invoice_no:sale.invoiceNo})});
-     if(!response.ok)throw new Error('Cloud return failed; local records were not changed. '+(await response.text()).slice(0,220));
+     if(!response.ok){var cloudError=await response.text();if(cloudError.indexOf('Invoice not found')<0)throw new Error('Cloud return failed; local records were not changed. '+cloudError.slice(0,220));}
    }
    var lines=sale.items||((sale.productId&&sale.productQty)?[{productId:sale.productId,quantity:sale.productQty}]:[]);
    data.stockMovements=data.stockMovements||[];
@@ -190,7 +205,7 @@ window.voidSale=async function(index){
      if(!line.productId)return;
      var product=data.products.find(function(p){return String(p.id)===String(line.productId);});
      if(product)product.qty=Core.round3(Number(product.qty||0)+Number(line.quantity||0));
-     data.stockMovements.push({id:uuid(),productId:line.productId,type:'return',quantityDelta:Number(line.quantity||0),reference:sale.invoiceNo,date:new Date().toISOString().slice(0,10)});
+     data.stockMovements.push({id:uuid(),productId:line.productId,type:'return',quantityDelta:Number(line.quantity||0),reference:sale.invoiceNo,date:new Date().toISOString().slice(0,10),cloudSyncPending:!(typeof sbSession!=='undefined'&&sbSession&&(sale.cloudInvoiceId||sale.cloudSynced||sale.productId))});
    });
    sale.status='voided';sale.voidedAt=new Date().toISOString();
    render();
