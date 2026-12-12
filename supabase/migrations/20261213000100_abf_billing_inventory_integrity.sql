@@ -144,3 +144,53 @@ end;
 $$;
 revoke all on function public.abf_void_invoice_with_stock(text) from public, anon;
 grant execute on function public.abf_void_invoice_with_stock(text) to authenticated;
+
+
+-- Idempotent stock ledger adjustment for purchases, opening balances, returns and offline movements.
+create or replace function public.abf_record_stock_movement(
+  p_movement_id uuid,
+  p_product_id uuid,
+  p_movement_type text,
+  p_quantity_delta numeric,
+  p_reference text default '',
+  p_notes text default ''
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_owner uuid := auth.uid();
+  v_existing_id uuid;
+begin
+  if v_owner is null then raise exception 'Authentication required'; end if;
+  if p_movement_id is null then raise exception 'Movement ID is required'; end if;
+  if p_quantity_delta is null or p_quantity_delta = 0 then raise exception 'Stock movement quantity must be non-zero'; end if;
+  if p_movement_type not in ('opening','purchase','sale','adjustment','return') then
+    raise exception 'Unsupported stock movement type';
+  end if;
+  if p_movement_type in ('opening','purchase','return') and p_quantity_delta < 0 then
+    raise exception 'This movement type must add stock';
+  end if;
+  if p_movement_type = 'sale' and p_quantity_delta > 0 then
+    raise exception 'Sale movements must reduce stock';
+  end if;
+
+  select id into v_existing_id
+  from public.abf_stock_movements
+  where id = p_movement_id and owner_id = v_owner;
+  if found then return v_existing_id; end if;
+
+  update public.abf_products
+    set quantity = quantity + p_quantity_delta, updated_at = now()
+    where id = p_product_id and owner_id = v_owner and quantity + p_quantity_delta >= 0;
+  if not found then raise exception 'Product not found or stock movement would make quantity negative'; end if;
+
+  insert into public.abf_stock_movements(id, owner_id, product_id, movement_type, quantity_delta, reference_type, notes)
+  values (p_movement_id, v_owner, p_product_id, p_movement_type, p_quantity_delta, 'manual', coalesce(p_reference,'') || ' ' || coalesce(p_notes,''));
+  return p_movement_id;
+end;
+$$;
+revoke all on function public.abf_record_stock_movement(uuid,uuid,text,numeric,text,text) from public, anon;
+grant execute on function public.abf_record_stock_movement(uuid,uuid,text,numeric,text,text) to authenticated;
