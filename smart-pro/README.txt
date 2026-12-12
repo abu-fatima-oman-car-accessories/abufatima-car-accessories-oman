@@ -54,3 +54,17 @@ IMPORTANT LIMITATIONS
 - End-to-end Auth, browser cloud sync, Excel import and stock invoice tests still need to be completed with the owner's account.
 - Workbook currency is not explicitly labelled and one source product has a blank quantity. Confirm currency and review the skipped row before bulk loading the catalogue.
 - The hosted storefront homepage and production branch have not been changed.
+
+
+BILLING & INVENTORY REPAIR BRANCH
+- Repair branch: abf-smart-pro-billing-inventory-repair-2026-12-13
+- The original development branch and production site are not changed by this branch.
+- New invoices support multiple product/service lines and calculate totals from quantity × unit price to 3 decimal places.
+- Inventory products are deducted only after successful local validation; when signed in, the database transaction is authoritative.
+- Cloud catalogue sync inserts missing products only. It never overwrites existing cloud quantities with a device's cached stock.
+- Posted invoices are locked. Use Void & return to retain the audit trail and return sold stock.
+- Voided invoices remain stored and are excluded from net sales totals.
+- Run the automated calculation and stock validation tests with: node --test smart-pro/tests/billing-inventory.test.cjs
+- Database migration file: supabase/migrations/20261213000100_abf_billing_inventory_integrity.sql
+- IMPORTANT: The migration is source-only on this branch. It has NOT been applied to any Supabase database. No production database was modified.
+- Cloud invoice creation and voiding require the new migration to be applied to a separate, approved test database before live cloud workflows can be tested.

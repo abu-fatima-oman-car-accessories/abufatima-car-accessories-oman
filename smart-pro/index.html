@@ -110,4 +110,4 @@ const oldSave=save; // keep local save and trigger authenticated cloud sync afte
 save=()=>{oldSave();if(sbSession){clearTimeout(window.__abfSbTimer);window.__abfSbTimer=setTimeout(syncSupabaseNow,1800)}};
 try{const c=JSON.parse(localStorage.getItem(SB_CFG)||'{}');if($('sbUrl'))$('sbUrl').value=c.url||DEFAULT_SB_URL;if($('sbKey'))$('sbKey').value=c.key||DEFAULT_SB_KEY;if(sbSession)sbMsg('Signed in — cloud sync available')}catch{}
 if($('googleClientId'))$('googleClientId').value=localStorage.getItem(DRIVE_CFG)||'';applyAbfLanguage(localStorage.getItem('abf-language')||'en');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-</script><script src="stock-invoice.js"></script></body></html>
+</script><script src="stock-invoice.js"></script><script src="billing-inventory-core.js"></script><script src="billing-inventory-repair.js"></script></body></html>
