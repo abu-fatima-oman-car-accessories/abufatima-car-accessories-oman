@@ -40,6 +40,7 @@ async function safeSyncProductsToCloud(){
    var r=await fetch(c.url+'/rest/v1/abf_products?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+token,Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});
    if(!r.ok)throw new Error('Could not add new products to cloud: '+(await r.text()).slice(0,180));
    (data.stockMovements||[]).forEach(function(m){if(newLocalProductIds.indexOf(String(m.productId))>=0)m.cloudSyncPending=false;});
+   localStorage.setItem('abf-smart-pro-v1',JSON.stringify(data));
  }
 }
 window.abfSyncProductsToCloud=safeSyncProductsToCloud;
@@ -71,6 +72,7 @@ window.abfSyncAllRecordsToCloud=async function(){
    var movementResponse=await fetch(c.url+'/rest/v1/rpc/abf_record_stock_movement',{method:'POST',headers:headers,body:JSON.stringify({p_movement_id:movementId,p_product_id:product.cloudId,p_movement_type:movement.type||'adjustment',p_quantity_delta:Number(movement.quantityDelta||0),p_reference:movement.reference||'',p_notes:'Synced from ABF SMART PRO'})});
    if(!movementResponse.ok)throw new Error('Stock movement sync failed: '+(await movementResponse.text()).slice(0,180));
    movement.cloudMovementId=movementId;movement.cloudSyncPending=false;
+   localStorage.setItem('abf-smart-pro-v1',JSON.stringify(data));
  }
 };
 
@@ -189,7 +191,7 @@ invoiceForm.addEventListener('submit',async function(event){
  finally{submit.disabled=false;submit.textContent='Save invoice';}
 });
 
-/* Void is a reversible accounting action, not a delete. Cloud reversal completes before local records change. */
+/* Void is an auditable accounting action, not a delete. Cloud reversal completes before local records change. */
 window.voidSale=async function(index){
  var sale=data.sales[index];if(!sale||sale.status==='voided')return;
  var cloudReturned=false;
