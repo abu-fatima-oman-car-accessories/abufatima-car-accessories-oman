@@ -71,3 +71,7 @@ BILLING & INVENTORY REPAIR BRANCH
 
 - Background record sync never upserts cached product quantities, invoices, or stock movements. Invoice stock changes are performed through database transactions.
 - Automatic full JSON snapshot upload on login/save is disabled to prevent a stale device from overwriting a newer cloud backup.
+
+- Excel-imported purchases/opening balances are synced as idempotent stock-ledger movements. Existing cloud quantities are never overwritten by cached browser quantities.
+- Cloud stock movement IDs are checkpointed locally after each successful transaction to prevent replay after a reload.
+- Automated checks validate JavaScript syntax, invoice arithmetic, stock availability and the migration's required integrity/security clauses. SQL integration still requires a separate non-production Supabase test project.
