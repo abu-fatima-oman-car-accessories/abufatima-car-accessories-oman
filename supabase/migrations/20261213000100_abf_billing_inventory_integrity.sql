@@ -38,7 +38,7 @@ declare
   v_count integer := 0;
 begin
   if v_owner is null then raise exception 'Authentication required'; end if;
-  if jsonb_typeof(p_items) <> 'array' then raise exception 'Invoice items must be an array'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then raise exception 'Invoice items must be an array'; end if;
   v_count := jsonb_array_length(p_items);
   if v_count < 1 or v_count > 100 then raise exception 'Invoice must contain between 1 and 100 items'; end if;
   v_declared_total := coalesce(nullif(p_invoice->>'total','')::numeric, -1);

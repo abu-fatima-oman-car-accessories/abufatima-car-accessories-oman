@@ -21,7 +21,7 @@ SUPABASE CLOUD
 - Project URL and publishable key are prefilled in Settings.
 - The publishable key is intended for browser use with RLS; never add a service_role or secret key.
 - Use Settings > Create owner account. If email confirmation is required, confirm the email, then sign in.
-- Sign in enables automatic JSON snapshot backup to public.abf_owner_backups.
+- Sign in does not automatically overwrite the cloud snapshot. Use the manual full-backup action only after reviewing the current device data.
 - Select Sync now for an immediate snapshot; Restore cloud backup replaces this browser's current local records, so download a local backup first.
 - Passwords are not written to the app's local configuration.
 
@@ -68,3 +68,6 @@ BILLING & INVENTORY REPAIR BRANCH
 - Database migration file: supabase/migrations/20261213000100_abf_billing_inventory_integrity.sql
 - IMPORTANT: The migration is source-only on this branch. It has NOT been applied to any Supabase database. No production database was modified.
 - Cloud invoice creation and voiding require the new migration to be applied to a separate, approved test database before live cloud workflows can be tested.
+
+- Background record sync never upserts cached product quantities, invoices, or stock movements. Invoice stock changes are performed through database transactions.
+- Automatic full JSON snapshot upload on login/save is disabled to prevent a stale device from overwriting a newer cloud backup.
