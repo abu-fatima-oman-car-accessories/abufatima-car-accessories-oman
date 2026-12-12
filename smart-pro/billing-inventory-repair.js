@@ -192,12 +192,14 @@ invoiceForm.addEventListener('submit',async function(event){
 /* Void is a reversible accounting action, not a delete. Cloud reversal completes before local records change. */
 window.voidSale=async function(index){
  var sale=data.sales[index];if(!sale||sale.status==='voided')return;
+ var cloudReturned=false;
+ var pendingOfflineSale=(data.stockMovements||[]).some(function(m){return m.reference===sale.invoiceNo&&m.type==='sale'&&m.cloudSyncPending;});
  if(!confirm('Void invoice '+(sale.invoiceNo||'')+'? This preserves the invoice and returns its sold stock.'))return;
  try{
    if(typeof sbSession!=='undefined'&&sbSession&&(sale.cloudInvoiceId||sale.cloudSynced||sale.productId)){
      var c=sbConfig(),token=await sbFreshToken();
      var response=await fetch(c.url+'/rest/v1/rpc/abf_void_invoice_with_stock',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+token},body:JSON.stringify({p_invoice_no:sale.invoiceNo})});
-     if(!response.ok){var cloudError=await response.text();if(cloudError.indexOf('Invoice not found')<0)throw new Error('Cloud return failed; local records were not changed. '+cloudError.slice(0,220));}
+     if(!response.ok){var cloudError=await response.text();if(cloudError.indexOf('Invoice not found')<0)throw new Error('Cloud return failed; local records were not changed. '+cloudError.slice(0,220));}else{cloudReturned=true;}
    }
    var lines=sale.items||((sale.productId&&sale.productQty)?[{productId:sale.productId,quantity:sale.productQty}]:[]);
    data.stockMovements=data.stockMovements||[];
@@ -205,7 +207,7 @@ window.voidSale=async function(index){
      if(!line.productId)return;
      var product=data.products.find(function(p){return String(p.id)===String(line.productId);});
      if(product)product.qty=Core.round3(Number(product.qty||0)+Number(line.quantity||0));
-     data.stockMovements.push({id:uuid(),productId:line.productId,type:'return',quantityDelta:Number(line.quantity||0),reference:sale.invoiceNo,date:new Date().toISOString().slice(0,10),cloudSyncPending:!(typeof sbSession!=='undefined'&&sbSession&&(sale.cloudInvoiceId||sale.cloudSynced||sale.productId))});
+     data.stockMovements.push({id:uuid(),productId:line.productId,type:'return',quantityDelta:Number(line.quantity||0),reference:sale.invoiceNo,date:new Date().toISOString().slice(0,10),cloudSyncPending:!cloudReturned&&pendingOfflineSale});
    });
    sale.status='voided';sale.voidedAt=new Date().toISOString();
    render();
