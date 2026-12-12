@@ -5,7 +5,7 @@ on:
       - abf-smart-pro-billing-inventory-repair-2026-12-13
   pull_request:
     branches:
-      - abf-smart-pro-billing-inventory-repair-2026-12-13
+      - abf-billing-pro-development-2026-12-08
 permissions:
   contents: read
 jobs:
