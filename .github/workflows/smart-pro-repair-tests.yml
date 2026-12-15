@@ -1,0 +1,25 @@
+name: SMART PRO repair branch tests
+on:
+  push:
+    branches:
+      - abf-smart-pro-billing-inventory-repair-2026-12-13
+  pull_request:
+    branches:
+      - abf-billing-pro-development-2026-12-08
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check smart-pro/billing-inventory-core.js
+          node --check smart-pro/billing-inventory-repair.js
+          node --check smart-pro/stock-invoice.js
+      - name: Run billing and inventory tests
+        run: node --test smart-pro/tests/billing-inventory.test.cjs
